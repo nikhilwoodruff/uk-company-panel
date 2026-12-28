@@ -21,3 +21,15 @@ ORDER BY period_end;
 Coverage varies by year and company size. Most small companies omit turnover. Avoid national totals and check important figures against the filing.
 
 Source: [Companies House bulk data](https://www.gov.uk/guidance/companies-house-data-products). Independent research project. No affiliation with Companies House. No additional rights are claimed over underlying filings.
+
+## Code
+
+`pipeline/` contains the filing parser, period matching, register join, tests and correction SQL. To inspect a single Companies House accounts ZIP, install `pipeline/requirements.txt` and run:
+
+```sh
+python pipeline/extract.py "$ZIP" work/day
+python pipeline/panel.py work/day
+python -m unittest discover -s pipeline
+```
+
+These are intermediate observations. A full historical rebuild also needs the original archive collection and review inputs. To run the browser locally, unzip the release's `browser.zip` into `site/data/` and run `python -m http.server --directory site`.

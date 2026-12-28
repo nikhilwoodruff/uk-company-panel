@@ -55,3 +55,9 @@ form{gap:8px;padding-left:10px}input{font-size:16px}form button{padding:12px}
 .bar{min-width:12px;font-size:10px}.bar:nth-child(even) span{visibility:hidden}
 td:first-child,th:first-child{white-space:normal;min-width:125px;max-width:145px}
 }
+#years{font-weight:500;color:var(--green)}
+.years{font-size:13px;white-space:nowrap;color:var(--green)}
+@media(max-width:700px){
+ form{flex-wrap:wrap}input{min-width:75%}#years{flex:1}
+ .result{display:grid;grid-template-columns:1fr auto;gap:3px}.result b{grid-row:1;grid-column:1/-1}
+}

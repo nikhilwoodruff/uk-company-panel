@@ -53,24 +53,25 @@ ${['og','twitter'].map(p=>Object.entries({title:title+' · '+measure,description
 <noscript><img width="100%" src="${link}.png" alt="${title} · ${desc}"></noscript></body></html>`
   function png(){
     const x=scaleUtc(extent(points,d=>d.date),[198,1100])
-    const y=scaleLinear(extent(points,d=>d.v),[475,255]).nice(4)
+    const y=scaleLinear(extent(points,d=>d.v),[510,279]).nice(4)
     const path=line().x(d=>x(d.date)).y(d=>y(d.v))
     const text=(a,b,size,t,anchor='start',bold=false)=>`<text x="${a}" y="${b}" font-size="${size}" text-anchor="${anchor}" font-weight="${bold?700:400}">${escape(t)}</text>`
     const short=company.length>48?company.slice(0,47)+'…':company
     const ticks=y.ticks(4)
     const labels=ticks.map(n=>fmt(n,'compact'))
     const unique=new Set(labels).size===ticks.length
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="DejaVu Sans,sans-serif" fill="#123e31">
-    <rect width="1200" height="630" fill="#f6f8f5"/>
-    ${text(60,68,26,'UK company accounts  /  '+id)}
-    ${text(58,144,Math.min(60,Math.floor(1420/short.length)),short,'start',true)}
-    ${text(60,199,Math.min(36,Math.floor(1630/desc.length)),desc)}
-    <rect x="52" y="222" width="1096" height="352" rx="24" fill="#123e31"/>
-    <g fill="#e2fff0">
-    ${ticks.map((n,i)=>`<path d="M198 ${y(n)}H1100" stroke="#416758"/>`+text(180,y(n)+7,Math.min(20,Math.floor(178/fmt(n).length)),unique?labels[i]:fmt(n),'end')).join('')}
-    <path d="${path(points)}" fill="none" stroke="#b1eed1" stroke-width="6" stroke-linejoin="round"/>
-    ${points.map(d=>`<circle cx="${x(d.date)}" cy="${y(d.v)}" r="7"/>`).join('')}
-    ${(points.length===1?[last]:[points[0],last]).map((d,i)=>text(x(d.date),538,24,d.date.toISOString().slice(0,10),points.length===1?'middle':i?'end':'start')).join('')}
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="DejaVu Sans,sans-serif" fill="#202925">
+    <rect width="1200" height="630" fill="white"/>
+    <g fill="#606b65">${text(60,70,27,'UK company accounts')}${text(1140,70,27,id,'end')}</g>
+    <path d="M60 97H1140" stroke="#e1e6e3" stroke-width="2"/>
+    ${text(58,171,Math.min(60,Math.floor(1420/short.length)),short,'start',true)}
+    ${text(60,225,Math.min(36,Math.floor(1630/desc.length)),desc)}
+
+    <g fill="#606b65">
+    ${ticks.map((n,i)=>`<path d="M198 ${y(n)}H1100" stroke="#e1e6e3" stroke-width="2"/>`+text(180,y(n)+7,Math.min(24,Math.floor(178/(unique?labels[i]:fmt(n)).length)),unique?labels[i]:fmt(n),'end')).join('')}
+    <path d="${path(points)}" fill="none" stroke="#23644e" stroke-width="6" stroke-linejoin="round"/>
+    ${points.map(d=>`<circle cx="${x(d.date)}" cy="${y(d.v)}" r="7" fill="#23644e"/>`).join('')}
+    ${(points.length===1?[last]:[points[0],last]).map((d,i)=>text(x(d.date),574,24,d.date.toISOString().slice(0,10),points.length===1?'middle':i?'end':'start')).join('')}
     </g></svg>`
     return sharp(Buffer.from(svg)).png().toBuffer()
   }

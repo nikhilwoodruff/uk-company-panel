@@ -1,5 +1,6 @@
 :root{--ink:#202925;--muted:#606b65;--line:#e1e6e3;--border:#cfd6d2;--wash:#f5f7f6;--accent:#23644e;--height:36px;--ease:cubic-bezier(.2,.7,.25,1)}
 *{box-sizing:border-box}
+html{scrollbar-gutter:stable}
 body{margin:auto;width:min(1120px,92%);background:white;color:var(--ink);font:14px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 header,nav,.toolbar,.controls,.actions,.row{display:flex;align-items:center;gap:8px}
 header,.toolbar,.row{justify-content:space-between}
@@ -74,7 +75,7 @@ svg text{fill:var(--muted);font:13px system-ui,sans-serif}
 .plot{margin:12px 0}
 .plot svg{cursor:crosshair;touch-action:pan-y}
 output{display:block;text-align:right}
-dialog{width:min(960px,96%);padding:0;color:inherit;border:1px solid var(--line);border-radius:12px;max-height:92vh}
+dialog{scrollbar-gutter:stable;width:min(960px,96%);padding:0;color:inherit;border:1px solid var(--line);border-radius:12px;max-height:92vh}
 dialog::backdrop{background:#20292555}
 body:has(dialog[open]){overflow:hidden}
 article{padding:28px}
@@ -105,19 +106,29 @@ h2{margin:6px 0 18px;overflow-wrap:anywhere}
 }
 @media(max-width:420px){header{flex-wrap:wrap}}
 
-@keyframes enter{from{opacity:0;transform:translateY(7px)}}
-@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}}
+input:disabled{opacity:1}
+.loading{animation:fade .2s ease-out backwards}
+.loading div{height:40px;background:var(--wash);border-radius:7px 7px 0 0}
+.loading span{display:block;height:67px;border-bottom:1px solid var(--line);position:relative}
+.loading span::before,.loading span::after{content:"";position:absolute;top:40%;height:12px;background:var(--wash);border-radius:5px;left:1%;width:24%}
+.loading span::after{left:auto;right:2%;width:14%}
+.loading span:nth-child(odd)::before{width:18%}
+.loading.detail{height:min(760px,80vh);padding-top:54px}
+.loading.detail div{height:clamp(140px,31vh,280px);margin-top:48px;border-radius:9px}
+.loading.detail span{height:min(6vh,46px)}
+@keyframes enter{from{opacity:0;transform:translateY(4px)}}
+@keyframes rise{from{opacity:0;transform:translateY(7px) scale(.995)}}
 @keyframes leave{to{opacity:0;transform:translateY(8px) scale(.99)}}
 @keyframes fade{from{opacity:0}}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 header,.intro,.search,.toolbar,#view,[role=option]{animation:enter .3s var(--ease) backwards}
 .companies{transition:opacity .2s}
-.companies[aria-busy=true]{opacity:.45;pointer-events:none}
+.companies[aria-busy=true]{opacity:.72;transition-delay:.12s;pointer-events:none}
 tbody tr{transition:background-color .2s}
-.companies tbody tr{animation:enter .34s var(--ease) var(--delay) backwards}
+.companies tbody tr{animation:enter .26s var(--ease) var(--delay) backwards}
 .spark{transition:transform .3s var(--ease)}
 tr:hover .spark{transform:scale(1.045)}
-svg path{stroke-dasharray:1;animation:draw .65s var(--ease) var(--delay,0ms) backwards}
+svg path{stroke-dasharray:1;animation:draw .5s var(--ease) var(--delay,0ms) backwards}
 .plot svg text,.plot svg line,.plot output{animation:fade .35s ease-out}
 .marker{transition:cx .12s var(--ease),cy .12s var(--ease);animation:fade .25s .25s backwards}
 dialog[open]{animation:rise .3s var(--ease)}

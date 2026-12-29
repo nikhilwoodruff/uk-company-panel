@@ -4,7 +4,7 @@ const title = 'UK company accounts'
 const description = 'Search public accounts for 4.3 million UK companies, explore 39 financial measures over time and download the full dataset.'
 const url = 'https://nikhilwoodruff.github.io/uk-company-panel/'
 const images = [{
-  url: url + 'uk-company-accounts.png',
+  url: url + 'uk-company-accounts.png?v=2',
   width: 1200, height: 630,
   alt: 'UK company accounts. Net assets for 12 companies from 2016 to 2025, each on its own scale.'
 }]

@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
 import {bisector, extent} from 'd3-array'
 import {format} from 'd3-format'
 import {scaleLinear, scaleUtc} from 'd3-scale'
@@ -11,8 +11,9 @@ export default function Trend({rows,field,detail=false}){
   const ref=useRef(null)
   const [width,resize]=useState(600)
   const [hover,setHover]=useState(null)
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(!detail || !ref.current)return
+    resize(ref.current.clientWidth)
     const observer=new ResizeObserver(([entry])=>resize(entry.contentRect.width))
     observer.observe(ref.current)
     return ()=>observer.disconnect()

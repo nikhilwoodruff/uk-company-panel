@@ -24,7 +24,7 @@ const search = ({q,page,minimum,field},shuffle=false) => pages
   ? indexes.search(q,page,minimum,field,shuffle)
   : read('/search?'+new URLSearchParams({q,page,minimum,field,shuffle}))
 
-function Search({open}) {
+function Search({open,ready}) {
   const [text,setText]=useState('')
   const [active,setActive]=useState(0)
   const [rows,setRows]=useState()
@@ -72,7 +72,7 @@ function Search({open}) {
   }
   const visible=!!q && focused
   return <div className="search">
-    <input ref={input} type="search" role="combobox" placeholder="Search by company name or number" aria-label="Company name or number"
+    <input disabled={!ready} ref={input} type="search" role="combobox" placeholder="Search by company name or number" aria-label="Company name or number"
       aria-expanded={visible} aria-controls="suggestions" aria-autocomplete="list" maxLength={120}
       aria-activedescendant={visible && rows?.[active]?'hit'+active:undefined}
       value={text} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyDown={key}
@@ -83,6 +83,12 @@ function Search({open}) {
         <b>{sentence(r.name)||r.company_number}</b><small>{r.company_number} · {sentence(r.town)}</small>
       </div>) : <p>{rows===undefined?'Searching…':rows===null?'Search unavailable. Try again.':'No matches. Try the start of a name or a company number.'}</p>}
     </div>
+  </div>
+}
+
+function Loading({detail=false}){
+  return <div className={detail?'loading detail':'loading'} role="status" aria-label={detail?'Loading accounts':'Loading companies'}>
+    <div/>{Array.from({length:detail?4:12},(_,i)=><span key={i}/>)}
   </div>
 }
 
@@ -106,7 +112,7 @@ function Detail({id,field,meta,close}){
   return <dialog ref={ref} onCancel={dismiss} onClick={e=>{if(e.target===ref.current)dismiss(e)}} aria-label="Company accounts">
     <article>
       <button className="close" aria-label="Close" onClick={dismiss}>Close</button>
-      {result ? <History {...{id,field,meta,result,pages}}/> : <p>{result===null?'Company unavailable.':'Loading accounts…'}</p>}
+      {result ? <History {...{id,field,meta,result,pages}}/> : result===null ? <p>Company unavailable.</p> : <Loading detail/>}
     </article>
   </dialog>
 }
@@ -126,11 +132,11 @@ export default function Explorer(){
     }
   },[])
   const [meta,setMeta]=useState()
-  const [filter,setFilter]=useState(defaults)
+  const [filter,setFilter]=useState(null)
   const [id,setId]=useState('')
   const [batch,setBatch]=useState()
   const [seed,shuffle]=useState(0)
-  const {field,minimum,q,page}=filter
+  const {field,minimum,q,page}=filter||defaults
   const busy=!!batch && (batch.filter!==filter || batch.seed!==seed)
   const measure=(batch?.filter.field??field)||'net_assets'
   useEffect(()=>{
@@ -142,7 +148,7 @@ export default function Explorer(){
       const next={field:!f||meta.fields.includes(f)?f:defaults.field,
         minimum:Math.min(17,Math.max(1,Number(p.get('min')||p.get('minimum'))||5)),
         q:(p.get('q')||'').slice(0,120),page:Math.max(1,(Number(p.get('page'))||0)+Number(legacy))}
-      setFilter(old=>Object.keys(next).every(k=>old[k]===next[k])?old:next)
+      setFilter(old=>old && Object.keys(next).every(k=>old[k]===next[k])?old:next)
     }
     if(!meta)return
     route()
@@ -154,7 +160,7 @@ export default function Explorer(){
     request.then(setMeta).catch(()=>setMeta(null))
   },[])
   useEffect(()=>{
-    if(!meta)return
+    if(!meta || !filter)return
     let stale=false
     async function load(){
       const result=await search(filter,!q)
@@ -182,28 +188,28 @@ export default function Explorer(){
         Most figures were already machine-readable. I used Claude to help develop and check the extraction rules.
         The full dataset is available to download.
       </p>
-      {meta && <Search open={open}/>}
+      <Search open={open} ready={!!meta}/>
       <div className="toolbar">
         <h1>{sentence(q) || 'Companies'} {batch && <small>{fmt(batch.total)}</small>}</h1>
-        {meta && <div className="controls">
+        <div className="controls" style={{visibility:meta?"visible":"hidden"}}>
           <select aria-label="Required measure" value={field} onChange={e=>change({field:e.target.value})}>
             <option value="">Any measure</option>
-            {[...meta.fields].sort().map(f=><option key={f} value={f}>{label(f)}</option>)}
+            {[...(meta?.fields||[])].sort().map(f=><option key={f} value={f}>{label(f)}</option>)}
           </select>
           <select aria-label="Minimum years" value={minimum} onChange={e=>change({minimum:e.target.value})}>
             {Array.from({length:17},(_,i)=><option key={i} value={i+1}>{i+1}+ {i?'years':'year'}</option>)}
           </select>
           {q?<a href="./">Reset</a>:<button onClick={()=>{track('shuffle',field,minimum);shuffle(seed+1)}}>Shuffle</button>}
-        </div>}
+        </div>
       </div>
       {meta===null || batch===null ? <p role="alert">Could not load accounts. <a href="./">Retry</a></p> :
-        !batch ? <p role="status">Loading companies…</p> : !batch.total ? <p>No matches. Try fewer years.</p> :
+        !batch ? <Loading/> : !batch.total ? <p>No matches. Try fewer years.</p> :
         <table className="companies" aria-busy={busy}>
           <thead><tr><th>Company</th><th>Registered town</th><th>Years</th><th>Period end</th><th>{measure==='employees'?'Net assets':'Employees'}</th><th>{label(measure)}</th><th>History</th></tr></thead>
           <tbody key={JSON.stringify([batch.filter,batch.seed])}>{batch.rows.map((r,i)=>{
             const latest=r.periods.find(p=>p[measure]!=null)||r.periods[0]
             const other=measure==='employees'?'net_assets':'employees'
-            return <tr key={r.company_number} style={{'--delay':Math.min(i,10)*18+'ms'}} onClick={()=>open(r.company_number)}>
+            return <tr key={r.company_number} style={{'--delay':Math.min(i,6)*12+'ms'}} onClick={()=>open(r.company_number)}>
               <td><button title={r.name} onClick={e=>{e.stopPropagation();open(r.company_number)}}>{sentence(r.name)||r.company_number}</button><small>{r.company_number}</small></td>
               <td>{sentence(r.town)||'—'}</td><td>{r.matches}</td><td>{latest.period_end}</td>
               <td>{money(latest[other],other)}</td><td>{money(latest[measure],measure)}</td>

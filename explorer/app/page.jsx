@@ -153,7 +153,7 @@ export default function Explorer(){
   return <>
     <header>
       <a className="brand" href="./">UK company accounts</a>
-      <nav><a href={repo+'/blob/main/METHOD.md'}>Method</a><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0</a></nav>
+      <nav><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0</a></nav>
     </header>
     <main>
       {meta && <Search open={open}/>}

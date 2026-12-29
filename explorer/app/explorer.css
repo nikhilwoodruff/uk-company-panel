@@ -102,7 +102,7 @@ h2{margin:6px 0 18px;overflow-wrap:anywhere}
  th,td{padding:10px 4px}.companies th{white-space:normal}
  article{padding:16px}.scroll :is(td,th):first-child{white-space:normal;min-width:120px}
 }
-@media(max-width:420px){header{flex-wrap:wrap}nav a:first-child{display:none}}
+@media(max-width:420px){header{flex-wrap:wrap}}
 
 @keyframes enter{from{opacity:0;transform:translateY(7px)}}
 @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}}

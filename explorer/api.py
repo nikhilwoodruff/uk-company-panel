@@ -8,7 +8,7 @@ import duckdb
 from fastapi import FastAPI, HTTPException, Query, Response
 
 DATA = Path(__file__).resolve().parents[1] / "local"
-app = FastAPI(title="UK Company Panel", version="1.0")
+app = FastAPI(title="UK company accounts", version="1.0")
 meta = json.loads((DATA/"manifest.json").read_text())
 db = duckdb.connect(config={"threads": 3, "memory_limit": "2GB"})
 for table in ("directory", "accounts", "figures"):

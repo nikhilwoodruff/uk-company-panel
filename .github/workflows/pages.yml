@@ -2,7 +2,7 @@ name: Publish company browser
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml']
+    paths: ['site/**', '.github/pages.sha256', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,11 +22,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.0 -p browser-39.zip
-          sha256sum --check browser.sha256
+          gh release download v1.0 -p browser-39.zip -p measures-39.zip
+          sha256sum --check .github/pages.sha256
           unzip -q browser-39.zip -d site/data
-          gh release download v1.0 -p measures-39.zip
-          sha256sum --check measures.sha256
           unzip -q measures-39.zip -d site/years
       - uses: actions/upload-pages-artifact@v3
         with:

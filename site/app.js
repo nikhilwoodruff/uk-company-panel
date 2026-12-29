@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').
 const key = s => s.normalize('NFKD').replace(/[^a-zA-Z0-9]/g,'').toUpperCase()
 const title = s => s[0].toUpperCase()+s.slice(1).replaceAll('_',' ')
 const labels = {employees:'Average employees', property_plant_equipment:'Property, plant and equipment',
-  accruals_deferred_income:'Accruals inside creditors', profit:'Profit for the period'}
+  depreciation_and_writeoffs:'Depreciation and write-offs', accruals_deferred_income:'Accruals inside creditors', profit:'Profit for the period'}
 const label = f => labels[f] || title(f)
 const coverage = [8, 128, 1423, 85250, 162243, 151588, 151326, 431208, 637611, 522777, 431128, 1227817, 1788715, 758411, 259142, 747620, 1160442, 1237978, 988251, 1179772, 1241494, 373682]
 let index, revision = 0
@@ -162,6 +162,7 @@ async function route(){
     if(current!==revision)return
     statusLine.textContent=total?fmt(total)+(total===1?' company':' companies')+(q?' beginning with “'+raw+'”':'')+
       (min>1||field?' with at least '+min+(min===1?' year':' years')+metric:''):'No match. Try fewer years, a shorter name or the full company number.'
+    if(col>=32)statusLine.textContent+=' · This measure covers 108 of 354 archive batches.'
     const link=p=>'#q='+encodeURIComponent(raw)+'&min='+min+suffix+'&page='+p
     view.innerHTML=rows.map(([name,id,town,y])=>`<a class="result" href="#id=${id}&min=${min}${suffix}"><span class="id">${id}</span><b>${esc(name)}</b><small>${esc(town)}</small><span class="years">${y} ${y===1?'year':'years'} →</span></a>`).join('')+
       `<p class="row">${page?`<a href="${link(page-1)}">← Previous</a>`:'<span></span>'}${total?'Page '+fmt(page+1)+' of '+fmt(Math.ceil(total/25)):''}${total>(page+1)*25?`<a href="${link(page+1)}">Next 25 →</a>`:''}</p>`

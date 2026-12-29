@@ -23,7 +23,7 @@ def build(panel, register, output):
     for table in ("companies", "accounts"):
         db.read_parquet(str(panel / (table + ".parquet"))).create_view(table)
     fields = db.table("accounts").columns[3:]
-    assert len(fields) == 31
+    assert len(fields) == 39
     db.execute("""create table directory as select company_number, name, registered_town as town,
         upper(regexp_replace(strip_accents(name), '[^a-zA-Z0-9]', '', 'g')) as sortkey
         from companies left join names using(company_number)""")
@@ -35,7 +35,7 @@ def build(panel, register, output):
             starts = []
             count = 0
             for where in ranges:
-                for batch in db.execute(sql.format(where=where)).to_arrow_reader(2500):
+                for batch in db.sql(sql.format(where=where)).to_arrow_reader(2500):
                     i = len(starts)
                     starts.append(batch.column(0)[0].as_py())
                     records = batch.column(1).to_pylist()

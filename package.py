@@ -12,9 +12,9 @@ def digest(f):
 
 def package(source, target):
     meta = json.loads((source / "manifest.json").read_text())
-    assert meta["version"] == "1.1-rc3"
+    assert meta["version"] == "1.0" and len(meta["figures_by_field"]) == 39
     files = meta["sha256"]
-    del files["README.md"]
+    files.pop("README.md", None)
     meta["version"] = "1.0"
     with ZipFile(target, "x", ZIP_DEFLATED, compresslevel=2) as z:
         for name, expected in files.items():

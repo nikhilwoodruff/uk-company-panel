@@ -2,3 +2,10 @@ __pycache__/
 *.zip
 site/data/
 site/years/?-*.gz
+
+.venv/
+node_modules/
+.next/
+.env*
+*.duckdb*
+local/

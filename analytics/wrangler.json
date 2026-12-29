@@ -1,0 +1,82 @@
+{
+  "name": "uk-company-accounts",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "triggers": {
+    "crons": [
+      "13 0 * * *"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "uk-company-accounts"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "EVENTS",
+      "namespace_id": "478201",
+      "simple": {
+        "limit": 180,
+        "period": 60
+      }
+    },
+    {
+      "name": "NOTES",
+      "namespace_id": "478202",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "FIELDS": [
+      "net_assets",
+      "employees",
+      "fixed_assets",
+      "intangible_assets",
+      "property_plant_equipment",
+      "investment_property",
+      "investments",
+      "current_assets",
+      "stock",
+      "debtors",
+      "debtors_after_one_year",
+      "cash",
+      "separate_prepayments",
+      "creditors_within_one_year",
+      "creditors_after_one_year",
+      "net_current_assets",
+      "total_assets_less_current_liabilities",
+      "provisions",
+      "deferred_tax",
+      "separate_accruals",
+      "accruals_deferred_income",
+      "unpaid_share_capital",
+      "share_capital",
+      "retained_earnings",
+      "turnover",
+      "gross_profit",
+      "operating_profit",
+      "profit_before_tax",
+      "profit",
+      "profit_in_reserves",
+      "staff_costs",
+      "shareholder_funds",
+      "other_operating_income",
+      "cost_of_sales",
+      "administrative_expenses",
+      "raw_materials_consumables",
+      "depreciation_and_writeoffs",
+      "other_operating_charges",
+      "tax_on_profit"
+    ]
+  }
+}

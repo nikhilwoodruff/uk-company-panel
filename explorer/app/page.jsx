@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {label,sentence} from './display'
 import Trend from './trend'
+import {available,disabled,optOut,track} from './analytics'
 import History from './history'
 import * as indexes from './indexes'
 
@@ -29,6 +30,7 @@ function Search({open}) {
   const [rows,setRows]=useState()
   const [focused,setFocused]=useState(false)
   const input=useRef(null)
+  const searched=useRef(false)
   const q=text.trim()
   useEffect(()=>{
     function shortcut(e){
@@ -41,10 +43,11 @@ function Search({open}) {
     return ()=>window.removeEventListener('keydown',shortcut)
   },[])
   useEffect(()=>{
-    if(!q || !focused)return
+    if(!q || !focused){searched.current=false;return}
     let stale=false
     const timer=setTimeout(async()=>{
       try{
+        if(!searched.current){track('search');searched.current=true}
         const term=/^\d{5,7}$/.test(q)?q.padStart(8,'0'):q
         const hits=await search({q:term,page:1,field:'',minimum:1})
         if(!stale)setRows(hits.rows.slice(0,7))
@@ -88,6 +91,7 @@ function Detail({id,field,meta,close}){
   const [result,set]=useState()
   useEffect(()=>{
     ref.current.showModal()
+    track('open')
     company(id).then(r=>set(r||null)).catch(()=>set(null))
   },[id])
   function dismiss(e){
@@ -108,6 +112,19 @@ function Detail({id,field,meta,close}){
 }
 
 export default function Explorer(){
+  const [off,setOff]=useState(false)
+  useEffect(()=>{
+    if(!available)return
+    setOff(disabled())
+    track('visit')
+    const error=()=>track('error')
+    window.addEventListener('error',error)
+    window.addEventListener('unhandledrejection',error)
+    return ()=>{
+      window.removeEventListener('error',error)
+      window.removeEventListener('unhandledrejection',error)
+    }
+  },[])
   const [meta,setMeta]=useState()
   const [filter,setFilter]=useState(defaults)
   const [id,setId]=useState('')
@@ -145,15 +162,19 @@ export default function Explorer(){
       const rows=await Promise.all(result.rows.map(async r=>({...r,...await company(r.company_number)})))
       if(!stale)setBatch({total:result.total,rows,filter,seed})
     }
-    load().catch(()=>{if(!stale)setBatch(null)})
+    load().catch(()=>{if(!stale){track('error');setBatch(null)}})
     return ()=>{stale=true}
   },[filter,seed,meta])
   const go=extra=>{location.hash=new URLSearchParams({...filter,...extra}).toString()}
   const open=id=>go({id})
+  function change(extra){
+    track('filter',extra.field??field,Number(extra.minimum??minimum))
+    go({...extra,page:1})
+  }
   return <>
     <header>
       <a className="brand" href="./">UK company accounts</a>
-      <nav><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0</a></nav>
+      <nav><a onClick={()=>track('download')} href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0</a></nav>
     </header>
     <main>
       <p className="intro">
@@ -165,14 +186,14 @@ export default function Explorer(){
       <div className="toolbar">
         <h1>{sentence(q) || 'Companies'} {batch && <small>{fmt(batch.total)}</small>}</h1>
         {meta && <div className="controls">
-          <select aria-label="Required measure" value={field} onChange={e=>go({field:e.target.value,page:1})}>
+          <select aria-label="Required measure" value={field} onChange={e=>change({field:e.target.value})}>
             <option value="">Any measure</option>
             {[...meta.fields].sort().map(f=><option key={f} value={f}>{label(f)}</option>)}
           </select>
-          <select aria-label="Minimum years" value={minimum} onChange={e=>go({minimum:e.target.value,page:1})}>
+          <select aria-label="Minimum years" value={minimum} onChange={e=>change({minimum:e.target.value})}>
             {Array.from({length:17},(_,i)=><option key={i} value={i+1}>{i+1}+ {i?'years':'year'}</option>)}
           </select>
-          {q?<a href="./">Reset</a>:<button onClick={()=>shuffle(seed+1)}>Shuffle</button>}
+          {q?<a href="./">Reset</a>:<button onClick={()=>{track('shuffle',field,minimum);shuffle(seed+1)}}>Shuffle</button>}
         </div>}
       </div>
       {meta===null || batch===null ? <p role="alert">Could not load accounts. <a href="./">Retry</a></p> :
@@ -192,6 +213,9 @@ export default function Explorer(){
         </table>}
       {q && batch && <div className="row">{page>1 && <button onClick={()=>go({page:page-1})}>Previous</button>}{page*25<batch.total && <button onClick={()=>go({page:page+1})}>Next</button>}</div>}
       {id && meta && <Detail key={id} {...{id,field,meta}} close={()=>go({})}/>}
+      {available && <p className="note privacy">
+        {off ? 'Usage analytics are off in this browser.' : <>To improve the explorer, we count visits and actions by country, device type and referral category. We exclude search terms and company IDs. <button className="metric" onClick={()=>{optOut();setOff(true)}}>Turn off analytics</button></>}
+      </p>}
     </main>
   </>
 }

@@ -128,3 +128,4 @@ dialog[open].leaving::backdrop{animation:fade .16s reverse forwards}
  *,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important;transform:none!important}
  select::picker(select),select::picker-icon{transition:none!important}
 }
+.privacy .metric{display:inline;color:var(--accent);text-decoration:underline}

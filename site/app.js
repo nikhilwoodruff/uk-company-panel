@@ -31,8 +31,8 @@ function home(){
 }
 
 const cache = new Map()
-const years=$('#years')
-for(let y=2;y<=17;y++)years.add(new Option('At least '+y+' years',y))
+const years=$('#years'), measure=$('#measure')
+for(let y=2;y<=17;y++)years.add(new Option(y+'+ years',y))
 
 async function load(file){
   const res=await fetch(file)
@@ -52,8 +52,14 @@ async function block(type,i){
   return cache.get(file)
 }
 
-const yearCounts={}
-const countYears=periods=>new Set(periods.map(p=>p[0].slice(0,4))).size
+async function configure(){
+  index=await (await fetch('data/index.json')).json()
+  for(const f of [...index.fields].sort((a,b)=>label(a).localeCompare(label(b))))
+    measure.add(new Option(label(f),f))
+}
+const ready=configure()
+const yearCounts=new Map()
+const countYears=(periods,col=-1)=>new Set(periods.filter(p=>col<0 || p[2][col]!=null).map(p=>p[0].slice(0,4))).size
 async function company(id){
   const i=index.numbers.findLastIndex(n=>n<=id)
   return i<0?null:(await block('c',i)).find(r=>r[0]===id)
@@ -61,14 +67,20 @@ async function company(id){
 
 // Sorted names need comparisons only at the two boundaries of a prefix range.
 // Count matches from the byte index and fetch just the blocks for this page.
-async function search(q,page,min){
+async function search(q,page,min,field){
   const type=q?'n':'c', keys=q?index.names:index.numbers
   const first=q?Math.max(0,keys.findLastIndex(k=>k<q)):0
   const last=q?keys.findLastIndex(k=>k<q+'~'):keys.length-1
   if(last<first)return {rows:[],total:0}
   const edge=new Map()
   if(q)await Promise.all([...new Set([first,last])].map(async i=>edge.set(i,await block(type,i))))
-  const counts=yearCounts[type] ||= new Uint8Array(await (await load('years/'+type+'.gz')).arrayBuffer())
+  const file='years/'+type+(field?'-'+field:'')+'.gz'
+  if(!yearCounts.has(file)){
+    const bytes=new Uint8Array(await (await load(file)).arrayBuffer())
+    if(yearCounts.size>=3)yearCounts.delete(yearCounts.keys().next().value)
+    yearCounts.set(file,bytes)
+  }
+  const counts=yearCounts.get(file)
   if(counts.length!==keys.length*2500)throw Error('Incompatible year index')
   let total=0
   const found=[]
@@ -90,7 +102,7 @@ async function search(q,page,min){
   return {rows,total}
 }
 
-function details([id,name,town,periods]){
+function details([id,name,town,periods],col){
   const fields=index.fields.map((f,i)=>[f,i]).filter(([,i])=>periods.some(p=>p[2][i]!=null))
   const cols=[...periods].reverse()
   view.innerHTML=`<div class="label">${id} &nbsp; ${esc(town)} · ${countYears(periods)} ACCOUNTING YEARS</div><h2>${esc(name||'Company '+id)}</h2>
@@ -101,11 +113,12 @@ function details([id,name,town,periods]){
     ${fields.map(([f,i])=>`<tr><td>${label(f)}</td>${cols.map(p=>`<td>${p[2][i]==null?'—':fmt(p[2][i])}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div><p class="note">Some amounts are calculated, inferred or taken from later comparative columns. The bulk download contains sources and correction flags.</p>`
   const select=$('#view select')
+  if(col>=0)select.value=col
   select.onchange=()=>{
     const i=+select.value, unit=i===1?'':'£'
     const pts=periods.map(([d,,a])=>[d,a[i]])
     const last=pts.findLast(p=>p[1]!=null)
-    $('#plot').innerHTML=last?chart(pts,unit)+`<small>Latest available · ${last[0]} · ${unit}${fmt(last[1])}</small>`:'No figures available'
+    $('#plot').innerHTML=last?chart(pts,unit)+`<small>${countYears(periods,i)} years with data · Latest available · ${last[0]} · ${unit}${fmt(last[1])}</small>`:'No figures available'
   }
   select.onchange()
   $('#csv').onclick=()=>{
@@ -122,37 +135,43 @@ async function route(){
   const raw=params.get('id')||params.get('q')||''
   const min=Math.min(17,Math.max(1,parseInt(params.get('min'))||1))
   const q=key(raw),page=Math.max(0,parseInt(params.get('page'))||0)
-  const browse=!!q || params.has('min')
+  const browse=!!q || params.has('min') || params.has('field')
   years.value=min
   input.value=raw
   $('#intro').hidden=browse
   view.replaceChildren();statusLine.textContent=''
-  if(!browse)return home()
+  if(!browse){measure.value='';return home()}
   statusLine.textContent='Looking up companies…'
   try{
-    index ||= await (await fetch('data/index.json')).json()
+    await ready
+    if(current!==revision)return
+    const col=index.fields.indexOf(params.get('field'))
+    const field=index.fields[col]||''
+    measure.value=field
+    const suffix=field?'&field='+field:''
+    const metric=field?' of '+label(field).toLowerCase():' of data'
     const hit=/^(?:\d{5,8}|[A-Z]{2}\d{6})$/.test(q)?await company(q.padStart(8,'0')):null
     if(current!==revision)return
     if(hit){
-      const n=countYears(hit[3])
-      statusLine.textContent=n<min?'This company has only '+n+' accounting year(s) in the panel. Reduce the minimum to view it.':''
-      if(n>=min)details(hit)
+      const n=countYears(hit[3],col)
+      statusLine.textContent=n<min?'This company has '+n+' qualifying years. Change the measure or minimum to view it.':''
+      if(n>=min)details(hit,col)
       return
     }
-    const {rows,total}=await search(q,page,min)
+    const {rows,total}=await search(q,page,min,field)
     if(current!==revision)return
     statusLine.textContent=total?fmt(total)+(total===1?' company':' companies')+(q?' beginning with “'+raw+'”':'')+
-      (min>1?' with at least '+min+' years of data':''):'No match. Try fewer years, a shorter name or the full company number.'
-    const link=p=>'#q='+encodeURIComponent(raw)+'&min='+min+'&page='+p
-    view.innerHTML=rows.map(([name,id,town,y])=>`<a class="result" href="#id=${id}&min=${min}"><span class="id">${id}</span><b>${esc(name)}</b><small>${esc(town)}</small><span class="years">${y} ${y===1?'year':'years'} →</span></a>`).join('')+
+      (min>1||field?' with at least '+min+(min===1?' year':' years')+metric:''):'No match. Try fewer years, a shorter name or the full company number.'
+    const link=p=>'#q='+encodeURIComponent(raw)+'&min='+min+suffix+'&page='+p
+    view.innerHTML=rows.map(([name,id,town,y])=>`<a class="result" href="#id=${id}&min=${min}${suffix}"><span class="id">${id}</span><b>${esc(name)}</b><small>${esc(town)}</small><span class="years">${y} ${y===1?'year':'years'} →</span></a>`).join('')+
       `<p class="row">${page?`<a href="${link(page-1)}">← Previous</a>`:'<span></span>'}${total?'Page '+fmt(page+1)+' of '+fmt(Math.ceil(total/25)):''}${total>(page+1)*25?`<a href="${link(page+1)}">Next 25 →</a>`:''}</p>`
   }catch(e){if(current===revision)statusLine.textContent='Could not load the index. Please retry in a recent browser.'}
 }
 $('form').onsubmit=e=>{
   e.preventDefault()
-  const hash='#q='+encodeURIComponent(input.value.trim())+'&min='+years.value
+  const hash='#q='+encodeURIComponent(input.value.trim())+'&min='+years.value+(measure.value?'&field='+measure.value:'')
   if(location.hash===hash)route();else location.hash=hash
 }
-years.onchange=()=>$('form').requestSubmit()
+measure.onchange=years.onchange=()=>$('form').requestSubmit()
 window.onhashchange=()=>{scrollTo(0,0);route()}
 route()

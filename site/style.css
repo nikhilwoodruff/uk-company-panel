@@ -61,3 +61,11 @@ td:first-child,th:first-child{white-space:normal;min-width:125px;max-width:145px
  form{flex-wrap:wrap}input{min-width:75%}#years{flex:1}
  .result{display:grid;grid-template-columns:1fr auto;gap:3px}.result b{grid-row:1;grid-column:1/-1}
 }
+#measure{width:230px;text-overflow:ellipsis}
+@media(max-width:880px){
+ form{flex-wrap:wrap;gap:8px}input{min-width:80%;padding:10px 0}
+ #measure{flex:1;min-width:120px}#years{flex:none}
+}
+@media(max-width:500px){
+ form button{width:100%}#measure,#years{padding:10px 5px}
+}

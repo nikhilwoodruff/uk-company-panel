@@ -25,6 +25,9 @@ jobs:
           gh release download v1.0 -p browser.zip
           sha256sum --check browser.sha256
           unzip -q browser.zip -d site/data
+          gh release download v1.0 -p measures.zip
+          sha256sum --check measures.sha256
+          unzip -q measures.zip -d site/years
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

@@ -4,7 +4,9 @@
 
 31 measures from UK accounts, including average employees, staff costs, turnover, profit and net assets. The 27 December 2026 snapshot covers 4,319,082 companies, 13,571,676 accounting periods and 114,843,521 figures.
 
-Unzip once. Query the files directly with DuckDB, Python or R.
+Filter by the [number of years with a specific measure](https://nikhilwoodruff.github.io/uk-company-panel/#min=5&field=turnover). We count each period-end year once. Years can have gaps, and a zero counts.
+
+Unzip the main dataset once. Query the files directly with DuckDB, Python or R.
 
 ```sql
 SELECT company_number, period_end, employees, net_assets, turnover
@@ -32,4 +34,4 @@ python pipeline/panel.py work/day
 python -m unittest discover -s pipeline
 ```
 
-These are intermediate observations. A full historical rebuild also needs the original archive collection and review inputs. To run the browser locally, unzip the release's `browser.zip` into `site/data/` and run `python -m http.server --directory site`.
+These are intermediate observations. A full historical rebuild also needs the original archive collection and review inputs. To run the browser locally, unzip the release's `browser.zip` into `site/data/` and `measures.zip` into `site/years/`, then run `python -m http.server --directory site`.

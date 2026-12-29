@@ -48,10 +48,10 @@ export default function Trend({rows,field,detail=false}){
       </g>)}
       {detail && data.map((d,i)=>i%step===0 &&
         <text key={i} x={x(d.date)} y={h-6} textAnchor={i===data.length-1?'end':'middle'}>{d.date.getUTCFullYear()}</text>)}
-      <path d={path(data)} fill="none" stroke="currentColor" strokeWidth={detail?2:1.7} strokeLinejoin="round"/>
+      <path pathLength="1" d={path(data)} fill="none" stroke="currentColor" strokeWidth={detail?2:1.7} strokeLinejoin="round"/>
       {detail && data.map((d,i)=><circle key={i} cx={x(d.date)} cy={y(d.value)} r="3" fill="currentColor"
         tabIndex={0} aria-label={describe(d)} onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}/>)}
-      <circle cx={x(active.date)} cy={y(active.value)} r={detail?5:2.6} fill="currentColor"/>
+      <circle className="marker" cx={x(active.date)} cy={y(active.value)} r={detail?5:2.6} fill="currentColor"/>
     </svg>
   </div>
 }

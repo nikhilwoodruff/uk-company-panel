@@ -1,9 +1,9 @@
 'use client'
 
+import {label,sentence} from './display'
 import Trend from './trend'
 import {useState} from 'react'
 
-const label = f => f[0].toUpperCase()+f.slice(1).replaceAll('_',' ')
 const fmt = v => v == null ? '—' : v.toLocaleString('en-GB',{maximumFractionDigits:2})
 
 export default function History({id,field,meta,result,pages}) {
@@ -21,8 +21,8 @@ export default function History({id,field,meta,result,pages}) {
     setTimeout(()=>URL.revokeObjectURL(a.href),5000)
   }
   return <section id="view">
-    <div className="label">{id} · {result.town}</div>
-    <h2>{result.name || id}</h2>
+    <div className="label">{id} · {sentence(result.town)}</div>
+    <h2 title={result.name}>{sentence(result.name) || id}</h2>
     <div className="actions">
       <a href={'https://find-and-update.company-information.service.gov.uk/company/'+id+'/filing-history'}>Companies House</a>
       {!pages && <a href={'/api/company/'+id+'/sources'}>Source records</a>}

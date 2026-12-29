@@ -1,13 +1,13 @@
 'use client'
 
 import {useEffect, useRef, useState} from 'react'
+import {label,sentence} from './display'
 import Trend from './trend'
 import History from './history'
 import * as indexes from './indexes'
 
 const pages = process.env.NEXT_PUBLIC_PAGES === 'true'
 const repo = 'https://github.com/nikhilwoodruff/uk-company-panel'
-const label = f => f[0].toUpperCase()+f.slice(1).replaceAll('_',' ')
 const fmt = n => n == null ? '—' : n.toLocaleString('en-GB',{maximumFractionDigits:2})
 const money = (n,field) => n==null || field==='employees' ? fmt(n) : (n<0?'−£':'£')+fmt(Math.abs(n))
 const defaults = {field:'net_assets',minimum:5,q:'',page:1}
@@ -26,7 +26,7 @@ const search = ({q,page,minimum,field},shuffle=false) => pages
 function Search({open}) {
   const [text,setText]=useState('')
   const [active,setActive]=useState(0)
-  const [rows,setRows]=useState([])
+  const [rows,setRows]=useState()
   const [focused,setFocused]=useState(false)
   const input=useRef(null)
   const q=text.trim()
@@ -69,18 +69,17 @@ function Search({open}) {
   }
   const visible=!!q && focused
   return <div className="search">
-
     <input ref={input} type="search" role="combobox" placeholder="Search by company name or number" aria-label="Company name or number"
       aria-expanded={visible} aria-controls="suggestions" aria-autocomplete="list" maxLength={120}
       aria-activedescendant={visible && rows?.[active]?'hit'+active:undefined}
       value={text} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyDown={key}
-      onChange={e=>{setText(e.target.value);setActive(0);setRows(undefined)}}/>
-    {visible && <div id="suggestions" role="listbox">
+      onChange={e=>{setText(e.target.value);setActive(0);if(e.target.value.trim())setRows(undefined)}}/>
+    <div id="suggestions" role="listbox" hidden={!visible}>
       {rows?.length ? rows.map((r,i)=><div role="option" key={r.company_number} id={'hit'+i}
-        aria-selected={i===active} onMouseDown={e=>e.preventDefault()} onClick={()=>pick(r)}>
-        <b>{r.name || r.company_number}</b><small>{r.company_number} · {r.town}</small>
+        aria-selected={i===active} onMouseEnter={()=>setActive(i)} onMouseDown={e=>e.preventDefault()} onClick={()=>pick(r)}>
+        <b>{sentence(r.name)||r.company_number}</b><small>{r.company_number} · {sentence(r.town)}</small>
       </div>) : <p>{rows===undefined?'Searching…':rows===null?'Search unavailable. Try again.':'No matches. Try the start of a name or a company number.'}</p>}
-    </div>}
+    </div>
   </div>
 }
 
@@ -91,9 +90,18 @@ function Detail({id,field,meta,close}){
     ref.current.showModal()
     company(id).then(r=>set(r||null)).catch(()=>set(null))
   },[id])
-  return <dialog ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}} aria-label="Company accounts">
+  function dismiss(e){
+    e.preventDefault()
+    const dialog=ref.current
+    if(dialog.classList.contains('leaving'))return
+    dialog.classList.add('leaving')
+    Promise.allSettled(dialog.getAnimations().map(a=>a.finished)).then(()=>{
+      if(dialog.isConnected){dialog.close();close()}
+    })
+  }
+  return <dialog ref={ref} onCancel={dismiss} onClick={e=>{if(e.target===ref.current)dismiss(e)}} aria-label="Company accounts">
     <article>
-      <button className="close" aria-label="Close" onClick={close}>Close</button>
+      <button className="close" aria-label="Close" onClick={dismiss}>Close</button>
       {result ? <History {...{id,field,meta,result,pages}}/> : <p>{result===null?'Company unavailable.':'Loading accounts…'}</p>}
     </article>
   </dialog>
@@ -106,7 +114,8 @@ export default function Explorer(){
   const [batch,setBatch]=useState()
   const [seed,shuffle]=useState(0)
   const {field,minimum,q,page}=filter
-  const measure=field||'net_assets'
+  const busy=!!batch && (batch.filter!==filter || batch.seed!==seed)
+  const measure=(batch?.filter.field??field)||'net_assets'
   useEffect(()=>{
     function route(){
       const p=new URLSearchParams(location.hash.slice(1)||location.search)
@@ -130,12 +139,11 @@ export default function Explorer(){
   useEffect(()=>{
     if(!meta)return
     let stale=false
-    setBatch(undefined)
     async function load(){
       const result=await search(filter,!q)
       if(stale)return
       const rows=await Promise.all(result.rows.map(async r=>({...r,...await company(r.company_number)})))
-      if(!stale)setBatch({total:result.total,rows})
+      if(!stale)setBatch({total:result.total,rows,filter,seed})
     }
     load().catch(()=>{if(!stale)setBatch(null)})
     return ()=>{stale=true}
@@ -144,13 +152,13 @@ export default function Explorer(){
   const open=id=>go({id})
   return <>
     <header>
-      <a className="brand" href="./">UK Company Panel</a>
+      <a className="brand" href="./">UK company panel</a>
       <nav><a href={repo+'/blob/main/METHOD.md'}>Method</a><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0</a></nav>
     </header>
     <main>
       {meta && <Search open={open}/>}
       <div className="toolbar">
-        <h1>{q || 'Companies'} {batch && <small>{fmt(batch.total)}</small>}</h1>
+        <h1>{sentence(q) || 'Companies'} {batch && <small>{fmt(batch.total)}</small>}</h1>
         {meta && <div className="controls">
           <select aria-label="Required measure" value={field} onChange={e=>go({field:e.target.value,page:1})}>
             <option value="">Any measure</option>
@@ -164,14 +172,14 @@ export default function Explorer(){
       </div>
       {meta===null || batch===null ? <p role="alert">Could not load accounts. <a href="./">Retry</a></p> :
         !batch ? <p role="status">Loading companies…</p> : !batch.total ? <p>No matches. Try fewer years.</p> :
-        <table className="companies">
+        <table className="companies" aria-busy={busy}>
           <thead><tr><th>Company</th><th>Registered town</th><th>Years</th><th>Period end</th><th>{measure==='employees'?'Net assets':'Employees'}</th><th>{label(measure)}</th><th>History</th></tr></thead>
-          <tbody>{batch.rows.map(r=>{
+          <tbody key={JSON.stringify([batch.filter,batch.seed])}>{batch.rows.map((r,i)=>{
             const latest=r.periods.find(p=>p[measure]!=null)||r.periods[0]
             const other=measure==='employees'?'net_assets':'employees'
-            return <tr key={r.company_number} onClick={()=>open(r.company_number)}>
-              <td><button onClick={e=>{e.stopPropagation();open(r.company_number)}}>{r.name||r.company_number}</button><small>{r.company_number}</small></td>
-              <td>{r.town||'—'}</td><td>{r.matches}</td><td>{latest.period_end}</td>
+            return <tr key={r.company_number} style={{'--delay':Math.min(i,10)*18+'ms'}} onClick={()=>open(r.company_number)}>
+              <td><button title={r.name} onClick={e=>{e.stopPropagation();open(r.company_number)}}>{sentence(r.name)||r.company_number}</button><small>{r.company_number}</small></td>
+              <td>{sentence(r.town)||'—'}</td><td>{r.matches}</td><td>{latest.period_end}</td>
               <td>{money(latest[other],other)}</td><td>{money(latest[measure],measure)}</td>
               <td><Trend rows={r.periods} field={measure}/></td>
             </tr>
@@ -180,6 +188,5 @@ export default function Explorer(){
       {q && batch && <div className="row">{page>1 && <button onClick={()=>go({page:page-1})}>Previous</button>}{page*25<batch.total && <button onClick={()=>go({page:page+1})}>Next</button>}</div>}
       {id && meta && <Detail key={id} {...{id,field,meta}} close={()=>go({})}/>}
     </main>
-    <footer>Companies House · 27 December 2026 · Latest period with {label(measure).toLowerCase()}. Lines connect reported values on individual scales. {meta?.definitions[measure]}</footer>
   </>
 }

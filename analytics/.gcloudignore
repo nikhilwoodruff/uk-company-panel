@@ -2,3 +2,5 @@
 !Dockerfile
 !server.mjs
 !fields.json
+!cards.mjs
+!package*.json

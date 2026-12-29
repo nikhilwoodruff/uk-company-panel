@@ -13,3 +13,7 @@ gcloud storage cat "gs://panel-transfer-2026-accounts-usage/events/$(date -u +%F
 ```
 
 Deploy from the repo root with `gcloud run deploy uk-company-accounts --source analytics --region europe-west2 --project panel-transfer-2026`. Pages reads the public service origin from the repository variable `ANALYTICS_URL`. Remove the variable and rebuild to disable tracking and omit the agent submission URL.
+
+## Chart links
+
+Copy chart link creates a public URL at `/chart/{company_number}/{field}`. The service reads the public Pages data blocks, renders the preview tags in HTML and draws the corresponding PNG with D3 and Sharp. The browser opens the matching explorer view. Cloud Run request logs can include shared company numbers and fields. Install dependencies with `npm ci --prefix analytics` before testing.

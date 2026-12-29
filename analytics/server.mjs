@@ -1,3 +1,4 @@
+import {card} from "./cards.mjs"
 import {createServer} from 'node:http'
 import {createHash,randomUUID} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
@@ -47,6 +48,7 @@ export function collector(save=store){
         'Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff'})
       res.end(message)
     }
+    if(path.startsWith("/chart/"))return card(req,res)
     if(!limits.has(path))return reply(404)
     if(path==='/purpose' && req.method==='GET')
       return reply(200,'Optional: POST JSON {"description":"Brief public purpose"} (max 240 characters). No personal, user-specific or confidential information. Private, scheduled for deletion after 80 days plus seven days of recovery. No effect on access.')

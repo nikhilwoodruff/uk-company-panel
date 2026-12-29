@@ -31,3 +31,23 @@ test('collector accepts only fixed dimensions, optional notes and GitHub counter
   assert.equal(await send('downloads',{cumulative:999}),204)
   assert.equal([...files.values()].at(-1).cumulative,42)
 })
+
+import {preview} from './cards.mjs'
+test('chart metadata and PNG follow the selected column without JavaScript',async()=>{
+  const row=['SC123456','A & B <test>',null,[
+    ['2023-01-01',true,[-350,null]],['2024-01-01',true,[-150,5]]
+  ]]
+  for(const [i,key] of ['net_assets','employees'].entries()){
+    const {html,png}=preview(row,key,i)
+    const head=html.split('</head>')[0]
+    assert.match(head,/A &amp; b &lt;test&gt;/)
+    assert.ok(head.includes('/chart/SC123456/'+key+'.png'))
+    assert.ok(html.includes('#id=SC123456&field='+key))
+    assert.ok(head.includes(i?'Employees · 5':'Net assets · −£150'))
+    if(i)assert.ok(!head.includes('£'))
+    const b=await png()
+    assert.equal(b.readUInt32BE(16),1200)
+    assert.equal(b.readUInt32BE(20),630)
+  }
+  assert.equal(preview(row,'profit',2),undefined)
+})

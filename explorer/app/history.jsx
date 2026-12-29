@@ -3,9 +3,28 @@
 import {label,sentence} from './display'
 import {track} from './analytics'
 import Trend from './trend'
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 
 const fmt = v => v == null ? '—' : v.toLocaleString('en-GB',{maximumFractionDigits:2})
+
+function Share({id,field}){
+  const [copied,setCopied]=useState(false)
+  const url='https://uk-company-accounts-810520242843.europe-west2.run.app/chart/'+id+'/'+field
+  useEffect(()=>{
+    if(!copied)return
+    const timer=setTimeout(()=>setCopied(false),2000)
+    return ()=>clearTimeout(timer)
+  },[copied])
+  async function copy(){
+    try{
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    }catch{
+      window.prompt('Copy chart link',url)
+    }
+  }
+  return <button onClick={copy} aria-live="polite">{copied?'Link copied':'Copy chart link'}</button>
+}
 
 export default function History({id,field,meta,result,pages}) {
   const rows = result.periods
@@ -30,6 +49,7 @@ export default function History({id,field,meta,result,pages}) {
       <a href={'https://find-and-update.company-information.service.gov.uk/company/'+id+'/filing-history'}>Companies House</a>
       {!pages && <a href={'/api/company/'+id+'/sources'}>Source records</a>}
       <button onClick={download}>Download CSV</button>
+      {selected && <Share key={selected} id={id} field={selected}/>}
     </div>
     {fields.length>0 && <div className="box">
       <div className="row"><h3>{annual.size} years with data</h3>

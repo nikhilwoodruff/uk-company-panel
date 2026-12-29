@@ -156,6 +156,11 @@ export default function Explorer(){
       <nav><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0</a></nav>
     </header>
     <main>
+      <p className="intro">
+        I've cleaned and standardised public accounts for 4.3 million UK companies, using filings from Companies House and the Internet Archive.
+        Most figures were already machine-readable. I used Claude to help develop and check the extraction rules.
+        The full dataset is available to download.
+      </p>
       {meta && <Search open={open}/>}
       <div className="toolbar">
         <h1>{sentence(q) || 'Companies'} {batch && <small>{fmt(batch.total)}</small>}</h1>

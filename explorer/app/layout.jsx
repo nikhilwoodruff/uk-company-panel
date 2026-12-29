@@ -1,4 +1,3 @@
-import '../../site/style.css'
 import './explorer.css'
 
 export const metadata = {title: 'UK Company Panel · Explorer'}

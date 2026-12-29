@@ -6,10 +6,7 @@
 
 Filter by the [number of years with a specific measure](https://nikhilwoodruff.github.io/uk-company-panel/#min=5&field=turnover). We count each period-end year once. Years can have gaps, and a zero counts.
 
-## Explore locally
-
-- [Next.js and FastAPI](explorer/) support search, company histories, filing sources and CSV downloads.
-- For the static site, extract [the release assets](https://github.com/nikhilwoodruff/uk-company-panel/releases/tag/v1.0) `browser-39.zip` into `site/data/` and `measures-39.zip` into `site/years/`. Run `python3 -m http.server --bind 127.0.0.1 --directory site` and open [localhost:8000](http://127.0.0.1:8000).
+The [Next.js explorer](explorer/) runs on GitHub Pages using compressed indexes. Run it locally with FastAPI for per-figure source records.
 
 ## Data
 

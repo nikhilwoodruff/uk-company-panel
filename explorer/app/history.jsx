@@ -5,7 +5,7 @@ import {useState} from 'react'
 const label = f => f.replaceAll('_',' ')
 const fmt = v => v == null ? '—' : v.toLocaleString('en-GB',{maximumFractionDigits:2})
 
-export default function History({id,field,meta,result}) {
+export default function History({id,field,meta,result,pages}) {
   const rows = result.periods
   const fields = meta.fields.filter(f => rows.some(r => r[f]!=null))
   const [selected,set] = useState(fields.includes(field) ? field : fields[0])
@@ -13,13 +13,22 @@ export default function History({id,field,meta,result}) {
   const lo = Math.min(...values,0), hi = Math.max(...values,0)
   const scale = 100/(hi-lo || 1)
   const annual = new Set(rows.filter(r=>r[selected]!=null).map(r=>r.period_end.slice(0,4)))
+  function download() {
+    const columns = ['company_number','period_end','own_filing_held',...meta.fields]
+    const csv = [columns,...rows.map(row=>columns.map(c=>row[c]))].map(r=>r.join(',')).join('\r\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}))
+    a.download = id+'.csv'
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+  }
   return <section id="view">
     <div className="label">{id} · {result.town}</div>
     <h2>{result.name || id}</h2>
     <div className="row">
       <a href={'https://find-and-update.company-information.service.gov.uk/company/'+id+'/filing-history'}>Companies House ↗</a>
-      <a href={'/api/company/'+id+'/sources'}>Source records</a>
-      <a className="button" href={'/api/company/'+id+'/csv'}>Download CSV ↓</a>
+      {!pages && <a href={'/api/company/'+id+'/sources'}>Source records</a>}
+      <button onClick={download}>Download CSV ↓</button>
     </div>
     {fields.length>0 && <div className="box">
       <div className="row"><h3>{annual.size} years with data</h3>

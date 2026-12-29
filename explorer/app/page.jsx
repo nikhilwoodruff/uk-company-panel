@@ -214,7 +214,7 @@ export default function Explorer(){
       {q && batch && <div className="row">{page>1 && <button onClick={()=>go({page:page-1})}>Previous</button>}{page*25<batch.total && <button onClick={()=>go({page:page+1})}>Next</button>}</div>}
       {id && meta && <Detail key={id} {...{id,field,meta}} close={()=>go({})}/>}
       {available && <p className="note privacy">
-        {off ? 'Usage analytics are off in this browser.' : <>To improve the explorer, we count visits and actions by country, device type and referral category. We exclude search terms and company IDs. <button className="metric" onClick={()=>{optOut();setOff(true)}}>Turn off analytics</button></>}
+        {off ? 'Usage analytics are off in this browser.' : <>To improve the explorer, we count visits and actions by device type and referral category. We exclude search terms and company IDs. Google Cloud request logs may include IP addresses. <button className="metric" onClick={()=>{optOut();setOff(true)}}>Turn off analytics</button></>}
       </p>}
     </main>
   </>

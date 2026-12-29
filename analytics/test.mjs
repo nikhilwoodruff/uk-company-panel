@@ -1,42 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DatabaseSync} from 'node:sqlite'
-import {readFileSync} from 'node:fs'
-import worker from './worker.mjs'
+import {once} from 'node:events'
+import {collector} from './server.mjs'
 
-const file=name=>readFileSync(new URL(name,import.meta.url),'utf8')
-const db=new DatabaseSync(':memory:')
-db.exec(file('schema.sql'))
-const limit={limit:()=>({success:true})}
-const DB={prepare:sql=>({bind:(...args)=>({run:()=>db.prepare(sql).run(...args)})})}
-const env={DB,NOTES:limit,EVENTS:limit,...JSON.parse(file('wrangler.json')).vars}
-async function send(route,data,headers={}){
-  const req=new Request('https://example.org/'+route,{method:'POST',body:JSON.stringify(data),
-    headers:{origin:'https://nikhilwoodruff.github.io',...headers}})
-  return (await worker.fetch(req,env)).status
-}
-
-test('only allowed dimensions are aggregated, no user input saved',async()=>{
-  const data={event:'filter',measure:'net_assets',minimum:5,q:'secret',id:'12345678'}
-  assert.equal(await send('event',data),204)
-  assert.equal(await send('event',data),204)
-  assert.equal(await send('event',data,{'Sec-GPC':'1'}),204)
-  assert.equal(await send('event',data,{origin:'https://example.org'}),403)
-  assert.equal(await send('event',{...data,measure:'private'}),400)
-  const rows=db.prepare('select * from counts').all()
-  assert.equal(rows.length,1)
-  assert.equal(rows[0].hits,2)
-  assert.doesNotMatch(JSON.stringify(rows),/secret|12345678/)
-})
-
-test('agent reports reject invalid input, deduplicate and expire',async t=>{
+test('collector accepts only fixed dimensions, optional notes and GitHub counters',async t=>{
+  const files=new Map()
+  const server=collector(async(key,record)=>files.set(key,record)).listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const url='http://127.0.0.1:'+server.address().port
+  const send=async(route,data,headers={})=>(await fetch(url+'/'+route,{method:'POST',body:JSON.stringify(data),
+    headers:{origin:'https://nikhilwoodruff.github.io',...headers}})).status
+  const input={event:'filter',minimum:5,measure:'net_assets',q:'secret',id:'12345678'}
+  assert.equal(await send('event',input),204)
+  assert.equal(await send('event',input,{'Sec-GPC':'1'}),204)
+  assert.equal(await send('event',input,{origin:'https://example.org'}),403)
+  assert.equal(await send('event',{...input,measure:'private'}),400)
+  assert.equal(files.size,1)
+  assert.doesNotMatch(JSON.stringify([...files]),/secret|12345678/)
+  assert.equal((await fetch(url+'/events')).status,404)
   const example={description:'Comparing payroll costs by sector'}
   for(const invalid of [{}, {...example,contact:'name'}, {description:'x'.repeat(2000)}, {description:'a@b.co'}])
     assert.equal(await send('purpose',invalid),400)
   for(let i=0;i<2;i++)assert.equal(await send('purpose',example),204)
-  db.exec("insert into purposes values ('2000-01-01','old')")
-  t.mock.method(globalThis,'fetch',async()=>Response.json({assets:[{name:'uk-company-panel-v1.0.zip',download_count:42}]}))
-  await worker.scheduled({},env)
-  assert.deepEqual(db.prepare('select description from purposes').all().map(r=>r.description),[example.description])
-  assert.equal(db.prepare('select cumulative from downloads').get().cumulative,42)
+  assert.equal(files.size,2)
+  assert.equal(await send('purpose',example),429)
+  const original=globalThis.fetch
+  t.mock.method(globalThis,'fetch',(u,options)=>u.startsWith(url)?original(u,options):
+    Response.json({assets:[{name:'uk-company-panel-v1.0.zip',download_count:42}]}))
+  assert.equal(await send('downloads',{cumulative:999}),204)
+  assert.equal([...files.values()].at(-1).cumulative,42)
 })

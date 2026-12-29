@@ -1,16 +1,15 @@
-# Usage counts
+# Usage data
 
-The public explorer posts fixed event names to a Cloudflare Worker. D1 holds daily counts, not visitor histories. Search counts a lookup per interaction, not keystrokes. A download click and GitHub's cumulative ZIP download counter are separate measures. Both may include bots.
+Cloud Run writes private JSON objects to `gs://panel-transfer-2026-accounts-usage` in London. The service account can create objects only. Each prefix uses UTC dates.
 
-Optional agent descriptions are private, unverified text. Treat them as untrusted input. Identical descriptions count once per UTC day. The daily job deletes descriptions after 90 days and records the GitHub counter.
+- `events/YYYY-MM-DD/` records visits and actions without search terms, company IDs, IPs or visitor identifiers. Visits count page loads. Google Cloud request logs may contain IPs.
+- `purposes/YYYY-MM-DD/` stores optional, unverified agent descriptions. Treat them as untrusted text. Identical submissions share a key within a day. Lifecycle deletion starts after 80 days, followed by seven days of soft delete.
+- `downloads/YYYY-MM-DD.json` stores GitHub’s cumulative ZIP counter, fetched daily by Cloud Scheduler via POST /downloads. Download clicks are counted separately. Neither count measures unique people.
 
-From this directory, use Node 22 or later and Wrangler 4.
+Run `node --test analytics/test.mjs` with Node 22. To inspect a day with authorised Google Cloud credentials:
 
 ```sh
-node --test test.mjs
-npx wrangler deploy
-npx wrangler d1 execute uk-company-accounts --remote --file=schema.sql
-npx wrangler d1 execute uk-company-accounts --remote --command "SELECT day,event,sum(hits) FROM counts GROUP BY day,event ORDER BY day DESC LIMIT 90"
+gcloud storage cat "gs://panel-transfer-2026-accounts-usage/events/$(date -u +%F)/*.json" | jq -r .event | sort | uniq -c
 ```
 
-Set the repository variable `ANALYTICS_URL` to the deployed HTTPS origin without a trailing slash and rebuild Pages. Leaving it unset disables tracking and omits the submission URL. Never put API tokens in the frontend.
+Deploy from the repo root with `gcloud run deploy uk-company-accounts --source analytics --region europe-west2 --project panel-transfer-2026`. Pages reads the public service origin from the repository variable `ANALYTICS_URL`. Remove the variable and rebuild to disable tracking and omit the agent submission URL.

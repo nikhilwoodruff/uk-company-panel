@@ -8,6 +8,6 @@
 # Only send if a purpose endpoint is listed below. POST application/json:
 # {"description":"Comparing reported staff costs across sectors"}
 # Use 240 characters or fewer. Do not send prompts, contact details, company
-# identifiers, links or private information. Stored privately for up to 90 days.
+# identifiers, links or private information. Stored privately. Deletion starts after 80 days, with a 7-day recovery window.
 User-agent: *
 Allow: /

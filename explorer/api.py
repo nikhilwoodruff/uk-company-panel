@@ -31,7 +31,7 @@ def records(query, args):
 
 @app.get("/api/search")
 def search(q: str=Query("",max_length=120), field: str="", minimum: int=Query(1,ge=1,le=17),
-           page: int=Query(1,ge=1,le=200000)):
+           page: int=Query(1,ge=1,le=200000), shuffle: bool=False):
     if field and field not in fields:
         raise HTTPException(422,"Unknown measure")
     column=field or "years_held"
@@ -44,6 +44,10 @@ def search(q: str=Query("",max_length=120), field: str="", minimum: int=Query(1,
         where,args="starts_with(sortkey,regexp_replace(strip_accents(?),'[^A-Z0-9]','','g'))",[clean]
     predicate=f"{column}>=? and {where}"
     total=records(f"select count(*) n from directory where {predicate}",[minimum,*args])[0]["n"]
+    if shuffle:
+        rows=records(f"""select company_number,name,town,{column} as matches from directory
+                         where {predicate} order by name is null, random() limit 12""",[minimum,*args])
+        return dict(total=total,rows=rows)
     rows=records(f"""select company_number,name,town,years_held,{column} as matches
                   from directory where {predicate} order by company_number limit 25 offset ?""",
                  [minimum,*args,(page-1)*25])

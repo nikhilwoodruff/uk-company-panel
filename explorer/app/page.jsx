@@ -1,104 +1,201 @@
 'use client'
 
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import History from './history'
 import * as indexes from './indexes'
 
 const pages = process.env.NEXT_PUBLIC_PAGES === 'true'
 const repo = 'https://github.com/nikhilwoodruff/uk-company-panel'
-const fmt = n => n.toLocaleString('en-GB')
+const label = f => f[0].toUpperCase()+f.slice(1).replaceAll('_',' ')
+const fmt = n => n == null ? '—' : n.toLocaleString('en-GB',{maximumFractionDigits:2})
+const money = (n,field) => n==null || field==='employees' ? fmt(n) : (n<0?'−£':'£')+fmt(Math.abs(n))
+const defaults = {field:'net_assets',minimum:5,q:'',page:1}
 
 async function read(path) {
   const response = await fetch('/api'+path)
-  if (response.status === 404) return null
   if (!response.ok) throw new Error('Could not read the company panel')
   return response.json()
 }
 
-async function load() {
-  const params = Object.fromEntries(new URLSearchParams(location.hash.slice(1) || location.search))
-  if (params.min) {
-    params.minimum = params.min
-    params.page = Number(params.page || 0) + 1
-  }
-  const meta = pages ? await indexes.summary() : await read('/summary')
-  const field = meta.fields.includes(params.field) ? params.field : ''
-  const minimum = Math.min(17, Math.max(1, parseInt(params.minimum) || 1))
-  const page = Math.min(200000, Math.max(1, parseInt(params.page) || 1))
-  const raw = String(params.q || '').trim().slice(0,120)
-  const q = /^\d{5,7}$/.test(raw) ? raw.padStart(8,'0') : raw
-  const id = /^[A-Z0-9]{8}$/.test(params.id) ? params.id : ''
-  const url = extra => '#' + new URLSearchParams({q,field,minimum,page,...extra})
-  let result
-  if (id) result = pages ? await indexes.company(id) : await read('/company/'+id)
-  else result = pages ? await indexes.search(q,page,minimum,field) : await read('/search?'+url({}).slice(1))
-  return {id,q,field,page,minimum,url,meta,result}
-}
+const company = id => pages ? indexes.company(id) : read('/company/'+id)
+const search = ({q,page,minimum,field},shuffle=false) => pages
+  ? indexes.search(q,page,minimum,field,shuffle)
+  : read('/search?'+new URLSearchParams({q,page,minimum,field,shuffle}))
 
-export default function Explorer() {
-  const [view,setView] = useState(null)
+function Search({open}) {
+  const [text,setText]=useState('')
+  const [active,setActive]=useState(0)
+  const [rows,setRows]=useState([])
+  const [focused,setFocused]=useState(false)
+  const input=useRef(null)
+  const q=text.trim()
   useEffect(()=>{
-    let revision = 0
-    async function refresh() {
-      const current = ++revision
-      setView(null)
-      try {
-        const data = await load()
-        if(current===revision) setView(data)
-      } catch {
-        if(current===revision) setView({error:true})
+    function shortcut(e){
+      if(e.key==='/' && !document.querySelector('dialog') && document.activeElement!==input.current){
+        e.preventDefault()
+        input.current.focus()
       }
     }
-    refresh()
-    window.addEventListener('hashchange',refresh)
-    return ()=>{ revision++; window.removeEventListener('hashchange',refresh) }
+    window.addEventListener('keydown',shortcut)
+    return ()=>window.removeEventListener('keydown',shortcut)
   },[])
-  if(!view) return <main role="status">Loading company accounts…</main>
-  if(view.error) return <main role="alert">Could not load company accounts. <a href="./">Try again</a></main>
-  const {id,q,field,page,minimum,url,meta,result} = view
-  function submit(event) {
-    event.preventDefault()
-    location.hash = new URLSearchParams(new FormData(event.currentTarget)).toString()
+  useEffect(()=>{
+    if(!q || !focused)return
+    let stale=false
+    const timer=setTimeout(async()=>{
+      try{
+        const term=/^\d{5,7}$/.test(q)?q.padStart(8,'0'):q
+        const hits=await search({q:term,page:1,field:'',minimum:1})
+        if(!stale)setRows(hits.rows.slice(0,7))
+      }catch{if(!stale)setRows(null)}
+    },160)
+    return ()=>{stale=true;clearTimeout(timer)}
+  },[q,focused])
+  function pick(row){
+    if(!row)return
+    setText('')
+    input.current.blur()
+    open(row.company_number)
   }
+  function key(e){
+    if(e.key==='Escape')input.current.blur()
+    if(!rows?.length)return
+    if(e.key==='Enter')pick(rows[active])
+    if(['ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault()
+      setActive((active+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length)
+    }
+  }
+  const visible=!!q && focused
+  return <div className="search">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input ref={input} type="search" role="combobox" placeholder="Search by company name or number" aria-label="Company name or number"
+      aria-expanded={visible} aria-controls="suggestions" aria-autocomplete="list" maxLength={120}
+      aria-activedescendant={visible && rows?.[active]?'hit'+active:undefined}
+      value={text} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyDown={key}
+      onChange={e=>{setText(e.target.value);setActive(0);setRows(undefined)}}/>
+    {!focused && <kbd>/</kbd>}
+    {visible && <div id="suggestions" role="listbox">
+      {rows?.length ? rows.map((r,i)=><div role="option" key={r.company_number} id={'hit'+i}
+        aria-selected={i===active} onMouseDown={e=>e.preventDefault()} onClick={()=>pick(r)}>
+        <b>{r.name || r.company_number}</b><small>{r.company_number} · {r.town}</small>
+      </div>) : <p>{rows===undefined?'Searching…':rows===null?'Search unavailable. Try again.':'No matches. Try the start of a name or a company number.'}</p>}
+    </div>}
+  </div>
+}
+
+function Trend({rows,field}){
+  const data=rows.slice().reverse().filter(r=>r[field]!=null)
+  if(!data.length)return '—'
+  const dates=data.map(r=>Date.parse(r.period_end))
+  const values=data.map(r=>r[field])
+  const lo=Math.min(...values),hi=Math.max(...values)
+  const points=values.map((v,i)=>[3+138*(dates[i]-dates[0])/(dates.at(-1)-dates[0]||1),hi===lo?18:32-28*(v-lo)/(hi-lo)])
+  const [x,y]=points.at(-1)
+  const title=data.map(r=>r.period_end+'  '+money(r[field],field)).join('\n')
+  return <svg className="trend" viewBox="0 0 144 36" role="img" aria-label={title}>
+    <title>{title}</title>
+    {lo<0 && hi>0 && <path d={'M3 '+(32+28*lo/(hi-lo))+'h138'} strokeDasharray="3 3" opacity=".35"/>}
+    <polyline points={points.join(' ')}/><circle cx={x} cy={y} r="2.7"/>
+  </svg>
+}
+
+function Detail({id,field,meta,close}){
+  const ref=useRef(null)
+  const [result,set]=useState()
+  useEffect(()=>{
+    ref.current.showModal()
+    company(id).then(r=>set(r||null)).catch(()=>set(null))
+  },[id])
+  return <dialog ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}} aria-label="Company accounts">
+    <article>
+      <button className="close" aria-label="Close" onClick={close}>×</button>
+      {result ? <History {...{id,field,meta,result,pages}}/> : <p>{result===null?'Company unavailable.':'Loading accounts…'}</p>}
+    </article>
+  </dialog>
+}
+
+export default function Explorer(){
+  const [meta,setMeta]=useState()
+  const [filter,setFilter]=useState(defaults)
+  const [id,setId]=useState('')
+  const [batch,setBatch]=useState()
+  const [seed,shuffle]=useState(0)
+  const {field,minimum,q,page}=filter
+  const measure=field||'net_assets'
+  useEffect(()=>{
+    function route(){
+      const p=new URLSearchParams(location.hash.slice(1)||location.search)
+      setId(/^[A-Z0-9]{8}$/.test(p.get('id'))?p.get('id'):'')
+      const legacy=p.has('min')
+      const f=p.get('field')??(legacy?'':defaults.field)
+      const next={field:!f||meta.fields.includes(f)?f:defaults.field,
+        minimum:Math.min(17,Math.max(1,Number(p.get('min')||p.get('minimum'))||5)),
+        q:(p.get('q')||'').slice(0,120),page:Math.max(1,(Number(p.get('page'))||0)+Number(legacy))}
+      setFilter(old=>Object.keys(next).every(k=>old[k]===next[k])?old:next)
+    }
+    if(!meta)return
+    route()
+    window.addEventListener('hashchange',route)
+    return ()=>window.removeEventListener('hashchange',route)
+  },[meta])
+  useEffect(()=>{
+    const request=pages?indexes.summary():read('/summary')
+    request.then(setMeta).catch(()=>setMeta(null))
+  },[])
+  useEffect(()=>{
+    if(!meta)return
+    let stale=false
+    setBatch(undefined)
+    async function load(){
+      const result=await search(filter,!q)
+      if(stale)return
+      const rows=await Promise.all(result.rows.map(async r=>({...r,...await company(r.company_number)})))
+      if(!stale)setBatch({total:result.total,rows})
+    }
+    load().catch(()=>{if(!stale)setBatch(null)})
+    return ()=>{stale=true}
+  },[filter,seed,meta])
+  const go=extra=>{location.hash=new URLSearchParams({...filter,...extra}).toString()}
+  const open=id=>go({id})
   return <>
-    <header><a className="brand" href="./">UK Company Panel</a>
-      <nav><a href={repo+'/blob/main/METHOD.md'}>Method</a>{!pages && <a href="/api/summary">API</a>}
-        <a className="button" href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0 ↓</a>
-      </nav>
+    <header>
+      <a className="brand" href="./"><svg viewBox="0 0 28 28" width="27" height="27" aria-hidden="true"><path d="M1 14h6v12H1zm10-7h6v19h-6zm10-6h6v25h-6z"/></svg>UK Company Panel</a>
+      <nav><a href={repo+'/blob/main/METHOD.md'}>Method</a><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0 ↓</a></nav>
     </header>
     <main>
-      {!id && <><div className="label">UK ACCOUNTS · V1.0 PRERELEASE</div>
-        <h1>Explore company accounts</h1>
-        <p>{fmt(meta.companies)} companies · {fmt(meta.periods)} reporting periods · {meta.fields.length} measures</p></>}
-      <form onSubmit={submit} role="search" key={url({})}>
-        <input name="q" type="search" maxLength={120} aria-label="Company name or number" placeholder="Name prefix or company number" defaultValue={q}/>
-        <select name="field" id="measure" aria-label="Required measure" defaultValue={field}>
-          <option value="">Any measure</option>
-          {[...meta.fields].sort().map(f=><option key={f} value={f}>{f.replaceAll('_',' ')}</option>)}
-        </select>
-        <select name="minimum" id="years" aria-label="Minimum years" defaultValue={minimum}>
-          {Array.from({length:17},(_,i)=><option key={i} value={i+1}>{i+1}+ years</option>)}
-        </select>
-        <button>Search</button>
-      </form>
-      <p className="note">{meta.definitions[field] || 'Years count distinct period-end years. A zero counts and a missing value does not.'}</p>
-      {id ? <>
-        <a href={url({})}>← Back to results</a>
-        {result ? <History {...{id,field,meta,result,pages}}/> : <p>Company unavailable.</p>}
-      </> : <>
-        <div className="row"><h3>{fmt(result.total)} matching companies</h3><small>{pages && q ? 'Name or number search' : 'Ordered by company number'}</small></div>
-        {result.rows.map(row=><a key={row.company_number} className="result" href={url({id:row.company_number})}>
-          <span className="id">{row.company_number}</span><b>{row.name || 'Name unavailable'}</b>
-          <small>{row.town}</small><span className="years">{row.matches} {row.matches===1?'year':'years'} →</span>
-        </a>)}
-        <p className="row">
-          {page>1 && <a href={url({page:page-1})}>← Previous</a>}
-          {result.total>0 && <small>Page {fmt(page)} of {fmt(Math.ceil(result.total/25))}</small>}
-          {result.total>page*25 && <a href={url({page:page+1})}>Next 25 →</a>}
-          {!result.rows.length && <a href="./">Clear filters</a>}
-        </p>
-      </>}
+      {meta && <Search open={open}/>}
+      <div className="toolbar">
+        <h1>{q || 'Companies'} {batch && <small>{fmt(batch.total)}</small>}</h1>
+        {meta && <div className="controls">
+          <select aria-label="Required measure" value={field} onChange={e=>go({field:e.target.value,page:1})}>
+            <option value="">Any measure</option>
+            {[...meta.fields].sort().map(f=><option key={f} value={f}>{label(f)}</option>)}
+          </select>
+          <select aria-label="Minimum years" value={minimum} onChange={e=>go({minimum:e.target.value,page:1})}>
+            {Array.from({length:17},(_,i)=><option key={i} value={i+1}>{i+1}+ {i?'years':'year'}</option>)}
+          </select>
+          {q?<a href="./">Reset</a>:<button onClick={()=>shuffle(seed+1)}><svg width="16" height="16" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>Shuffle</button>}
+        </div>}
+      </div>
+      {meta===null || batch===null ? <p role="alert">Could not load accounts. <a href="./">Retry</a></p> :
+        !batch ? <p role="status">Loading companies…</p> : !batch.total ? <p>No matches. Try fewer years.</p> :
+        <table className="companies">
+          <thead><tr><th>Company</th><th>Registered town</th><th>Years</th><th>Period end</th><th>{measure==='employees'?'Net assets':'Employees'}</th><th>{label(measure)}</th><th>History</th></tr></thead>
+          <tbody>{batch.rows.map(r=>{
+            const latest=r.periods.find(p=>p[measure]!=null)||r.periods[0]
+            const other=measure==='employees'?'net_assets':'employees'
+            return <tr key={r.company_number} onClick={()=>open(r.company_number)}>
+              <td><button onClick={e=>{e.stopPropagation();open(r.company_number)}}>{r.name||r.company_number}</button><small>{r.company_number}</small></td>
+              <td>{r.town||'—'}</td><td>{r.matches}</td><td>{latest.period_end}</td>
+              <td>{money(latest[other],other)}</td><td>{money(latest[measure],measure)}</td>
+              <td><Trend rows={r.periods} field={measure}/></td>
+            </tr>
+          })}</tbody>
+        </table>}
+      {q && batch && <div className="row">{page>1 && <button onClick={()=>go({page:page-1})}>Previous</button>}{page*25<batch.total && <button onClick={()=>go({page:page+1})}>Next</button>}</div>}
+      {id && meta && <Detail key={id} {...{id,field,meta}} close={()=>go({})}/>}
     </main>
-    <footer>Companies House · 27 December 2026 · Coverage varies by year. The seven added income statement fields draw on 108 of 354 archives.</footer>
+    <footer>Companies House · 27 December 2026 · Latest period with {label(measure).toLowerCase()}. Lines connect reported values on individual scales. {meta?.definitions[measure]}</footer>
   </>
 }

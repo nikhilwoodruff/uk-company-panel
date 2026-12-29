@@ -58,7 +58,7 @@ export async function company(id){
 
 // Sorted names need comparisons only at the two boundaries of a prefix range.
 // Count matches from the byte index and fetch just the blocks for this page.
-export async function search(query,page,min,field){
+export async function search(query,page,min,field,shuffle=false){
   const q=key(query)
   if(/^[A-Z0-9]{2}\d{6}$/.test(q)){
     const hit=await company(q)
@@ -81,6 +81,25 @@ export async function search(query,page,min,field){
   }
   const counts=yearCounts.get(file)
   if(counts.length!==keys.length*2500)throw Error('Incompatible year index')
+  // Pick matching rows in three random blocks to limit the initial download.
+  if(shuffle){
+    const blocks=[]
+    let total=0
+    for(let i=0;i<keys.length;i++){
+      const items=[]
+      for(let j=0;j<2500;j++)if(counts[i*2500+j]>=min)items.push(j)
+      total+=items.length
+      if(items.length)blocks.push({i,items,rank:Math.random()**(1/items.length)})
+    }
+    blocks.sort((a,b)=>b.rank-a.rank)
+    const groups=await Promise.all(blocks.slice(0,3).map(async ({i,items})=>{
+      const data=await block(type,i)
+      return items.map(j=>({company_number:data[j][0],name:data[j][1],town:data[j][2],
+        matches:counts[i*2500+j],rank:Math.random()}))
+    }))
+    const rows=groups.flat().sort((a,b)=>Number(!!b.name)-Number(!!a.name)||a.rank-b.rank).slice(0,12)
+    return {total,rows}
+  }
   let total=0
   const found=[]
   for(let i=first;i<=last;i++){

@@ -1,6 +1,7 @@
 'use client'
 
 import {useEffect, useRef, useState} from 'react'
+import Trend from './trend'
 import History from './history'
 import * as indexes from './indexes'
 
@@ -68,13 +69,12 @@ function Search({open}) {
   }
   const visible=!!q && focused
   return <div className="search">
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+
     <input ref={input} type="search" role="combobox" placeholder="Search by company name or number" aria-label="Company name or number"
       aria-expanded={visible} aria-controls="suggestions" aria-autocomplete="list" maxLength={120}
       aria-activedescendant={visible && rows?.[active]?'hit'+active:undefined}
       value={text} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onKeyDown={key}
       onChange={e=>{setText(e.target.value);setActive(0);setRows(undefined)}}/>
-    {!focused && <kbd>/</kbd>}
     {visible && <div id="suggestions" role="listbox">
       {rows?.length ? rows.map((r,i)=><div role="option" key={r.company_number} id={'hit'+i}
         aria-selected={i===active} onMouseDown={e=>e.preventDefault()} onClick={()=>pick(r)}>
@@ -82,22 +82,6 @@ function Search({open}) {
       </div>) : <p>{rows===undefined?'Searching…':rows===null?'Search unavailable. Try again.':'No matches. Try the start of a name or a company number.'}</p>}
     </div>}
   </div>
-}
-
-function Trend({rows,field}){
-  const data=rows.slice().reverse().filter(r=>r[field]!=null)
-  if(!data.length)return '—'
-  const dates=data.map(r=>Date.parse(r.period_end))
-  const values=data.map(r=>r[field])
-  const lo=Math.min(...values),hi=Math.max(...values)
-  const points=values.map((v,i)=>[3+138*(dates[i]-dates[0])/(dates.at(-1)-dates[0]||1),hi===lo?18:32-28*(v-lo)/(hi-lo)])
-  const [x,y]=points.at(-1)
-  const title=data.map(r=>r.period_end+'  '+money(r[field],field)).join('\n')
-  return <svg className="trend" viewBox="0 0 144 36" role="img" aria-label={title}>
-    <title>{title}</title>
-    {lo<0 && hi>0 && <path d={'M3 '+(32+28*lo/(hi-lo))+'h138'} strokeDasharray="3 3" opacity=".35"/>}
-    <polyline points={points.join(' ')}/><circle cx={x} cy={y} r="2.7"/>
-  </svg>
 }
 
 function Detail({id,field,meta,close}){
@@ -109,7 +93,7 @@ function Detail({id,field,meta,close}){
   },[id])
   return <dialog ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}} aria-label="Company accounts">
     <article>
-      <button className="close" aria-label="Close" onClick={close}>×</button>
+      <button className="close" aria-label="Close" onClick={close}>Close</button>
       {result ? <History {...{id,field,meta,result,pages}}/> : <p>{result===null?'Company unavailable.':'Loading accounts…'}</p>}
     </article>
   </dialog>
@@ -160,8 +144,8 @@ export default function Explorer(){
   const open=id=>go({id})
   return <>
     <header>
-      <a className="brand" href="./"><svg viewBox="0 0 28 28" width="27" height="27" aria-hidden="true"><path d="M1 14h6v12H1zm10-7h6v19h-6zm10-6h6v25h-6z"/></svg>UK Company Panel</a>
-      <nav><a href={repo+'/blob/main/METHOD.md'}>Method</a><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0 ↓</a></nav>
+      <a className="brand" href="./">UK Company Panel</a>
+      <nav><a href={repo+'/blob/main/METHOD.md'}>Method</a><a href={repo+'/releases/download/v1.0/uk-company-panel-v1.0.zip'}>Download v1.0</a></nav>
     </header>
     <main>
       {meta && <Search open={open}/>}
@@ -175,7 +159,7 @@ export default function Explorer(){
           <select aria-label="Minimum years" value={minimum} onChange={e=>go({minimum:e.target.value,page:1})}>
             {Array.from({length:17},(_,i)=><option key={i} value={i+1}>{i+1}+ {i?'years':'year'}</option>)}
           </select>
-          {q?<a href="./">Reset</a>:<button onClick={()=>shuffle(seed+1)}><svg width="16" height="16" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>Shuffle</button>}
+          {q?<a href="./">Reset</a>:<button onClick={()=>shuffle(seed+1)}>Shuffle</button>}
         </div>}
       </div>
       {meta===null || batch===null ? <p role="alert">Could not load accounts. <a href="./">Retry</a></p> :
